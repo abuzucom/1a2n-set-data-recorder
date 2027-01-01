@@ -1,30 +1,38 @@
-# Template Drift
+# Template drift
 
-## Source
+This file records local differences from the `abuzucom/agents` template.
+The template revision is `122dbc77eb2f087285ae5fbed471e8c2a13a8ca0` (v2.92.0).
 
-This repository adopts `abuzucom/agents` commit
-`64bc55e17905720e9c6ba505326c49f802371cfb`.
+## Taken
 
-## Expected Differences
+Everything that the sections below do not list. That includes the policy with
+its copies, `scripts/`, `hooks/`, `skills/`, `tests/`, `broker/`,
+`integrations/pi/`, the client settings, and five policy workflows.
 
-- `AGENTS.md` replaces the upstream source-repository orientation with verified
-  facts for this planned Go and Gin server.
-- `.claudeignore` excludes only verified secret and repository paths. The
-  upstream Node and Next.js exclusions do not match this repository.
-- `Makefile` and `sync-check.yml` scan this repository's local drift record.
-- `DRIFT.md` links to this record instead of listing upstream adopters.
-- `CHANGELOG.md` records this repository's changes instead of upstream history.
-- `AGENTS.md` removes Markdown hard-break whitespace from examples so staged
-  validation with `git diff --check` passes. Synchronized copies carry the
-  same formatting.
+## Declined
 
-## Optional Templates
+- `release.yml`, `policy-size-report.yml`, `scripts/release.py`, and
+  `hooks/workflow-scripts.local.txt`. These files serve the source repository.
+- `docs/agent-policy/source-orientation.md`, `docs/gate-threat-model.md`,
+  `docs/review-read-check-coverage.md`, `docs/codeql-triage.md`,
+  `policy-digests.json`, `DRIFT.md`, and `adopters/`.
+- `LICENSE`, `SECURITY.md`, `CHANGELOG.md`, `README.md`, and the `.github`
+  templates as copies. A license needs its own decision.
+- The test modules that read a declined file: `test_release_*`,
+  `test_policy_size_report_*`,
+  `test_policy_marker_names`, `test_head_sha_guard_execution`,
+  `test_sha256_head_sha_wiring`, and `test_source_publishing_scripts`.
 
-- `CONTRIBUTING.md.example`, `SECURITY.md.example`, and
-  `plan/HANDOFF.md.example` remain templates. No live copies exist.
-- GitHub issue and pull request templates remain available under `.github`.
+## Current drift
 
-## Upstream Record
-
-The upstream adopter record and drift issue remain pending hosted GitHub
-authorization.
+- `Makefile`, `sync-check.yml`, and `scripts/check_agent_prose_gate.py` name
+  the prose files of this repository.
+- `.gitattributes`, `.claudeignore`, `.editorconfig`, and `.gitignore` hold
+  the local entries after the template entries.
+- `hook-coverage-baseline.json` is the template file. The tool refuses to
+  write a baseline as root.
+- The review callers pin `abuzucom/agents-personas` v1.19.1 at
+  `e66cbfd223eecf1172cb9bcefe9e4f8038acb631`.
+  The template pins 1.6.2.
+- `docs/repository-guide.md` holds the project sections that earlier
+  versions of `AGENTS.md` or the orientation carried.
