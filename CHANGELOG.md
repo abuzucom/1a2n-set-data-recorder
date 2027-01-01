@@ -9,6 +9,8 @@ This project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Added a Roadmap section to the README. It links the task index in the
+  GitHub issues.
 - Added the `abuzucom/agents` policy and enforcement integration.
 - Added the Go CDJ session server foundation and static user interface.
 - Added session JSONL history, Pro DJ Link device state, and recording metadata.

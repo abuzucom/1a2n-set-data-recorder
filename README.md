@@ -223,3 +223,8 @@ make test
 
 `AGENTS.md` defines repository contribution and security policy. The policy
 requires explicit authorization for dependency changes and destructive actions.
+
+## Roadmap
+
+The roadmap lives in GitHub issues. The [task index](https://github.com/abuzucom/1a2n-set-data-recorder/issues/4) shows
+which tasks can start now.
