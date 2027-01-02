@@ -3,12 +3,12 @@
 
 Parity is a promise unless something checks it. This session watched
 scripts/check_commit_message.py diverge between two repositories until a
-merge commit exposed it, so the shared corpus is a test rather than a
+merge commit exposed it, so the shared corpus is a test and not a
 convention: a fix landing in one gate and not the other fails here.
 
 Each row pairs a command with its equivalent in the other shell. Where a
-form exists in only one shell, the pair repeats the same string, which
-still asserts that both gates read it identically.
+form exists in only one shell, the pair repeats the same string. The
+pair still asserts that both gates read it identically.
 """
 import importlib.util
 import json
@@ -21,12 +21,15 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gate_corpus
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "hooks"))
+import _gate_core
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 BASH_HOOK = REPO_ROOT / "hooks" / "block_destructive_bash.py"
 POWERSHELL_HOOK = REPO_ROOT / "hooks" / "block_destructive_powershell.py"
 CMD_HOOK = REPO_ROOT / "hooks" / "block_destructive_cmd.py"
 CORE_PATH = REPO_ROOT / "hooks" / "_gate_core.py"
+NON_STRING_COMMANDS = (None, 5, ["rm"], {"a": 1})
 _HOOK_WORKERS = {}
 
 
@@ -99,7 +102,7 @@ class GitParityTest(unittest.TestCase):
                 self.assertEqual(bash(command), powershell(command))
                 self.assertEqual(bash(command), cmd(command))
 
-    def test_inline_config_and_repo_location_forms_agree(self):
+    def test_inline_config_forms_agree(self):
         with tempfile.TemporaryDirectory() as root:
             git_dir = Path(root) / ".git"
             git_dir.mkdir()
@@ -128,7 +131,7 @@ class MalformedParityTest(unittest.TestCase):
     """All gates must fail closed on the same malformed inputs."""
 
     def test_non_string_commands_agree(self):
-        for value in (None, 5, ["rm"], {"a": 1}):
+        for value in NON_STRING_COMMANDS:
             with self.subTest(value=value):
                 self.assertEqual(bash(value), powershell(value))
                 self.assertEqual(bash(value), cmd(value))
@@ -220,7 +223,7 @@ class PowerShellPolicyParityTest(unittest.TestCase):
         ("Get-ChildItem .", ""),
     )
 
-    def test_shared_policy_commands_match_expected_verdicts(self):
+    def test_shared_policy_verdicts(self):
         for command, expected in self.CASES:
             with self.subTest(command=command):
                 self.assertEqual(bash(command), expected)
@@ -329,7 +332,7 @@ class SharedCommandPolicyParityTest(unittest.TestCase):
                 self.assertEqual(powershell(command), "deny")
                 self.assertEqual(cmd(command), "deny")
 
-    def test_subcommand_only_bans_keep_read_forms(self):
+    def test_subcommand_bans_keep_reads(self):
         for command in ("gpt show disk0", "log show --last 1m"):
             with self.subTest(command=command):
                 self.assertEqual(bash(command), powershell(command))
@@ -371,6 +374,40 @@ class GitHubCliSafetyParityTest(unittest.TestCase):
 
     WRAPPER = "python scripts/trusted_gh.py run "
     CASES = (
+        (WRAPPER + "agent-task create", "deny"),
+        (WRAPPER + "pr -R OWNER/REPO merge 12", "deny"),
+        (WRAPPER + "pr -ROWNER/REPO merge 12", "deny"),
+        (WRAPPER + "pr --repo=OWNER/REPO merge 12", "deny"),
+        (WRAPPER + "pr -- merge 12", "deny"),
+        (WRAPPER + "auth --hostname github.example token", "deny"),
+        (WRAPPER + "auth -h github.example token", "deny"),
+        (WRAPPER + "auth -u octocat token", "deny"),
+        (WRAPPER + "repo --repo OWNER/REPO clone OWNER/REPO", "deny"),
+        (WRAPPER + "repo --repo OWNER/REPO edit --visibility public", "deny"),
+        (WRAPPER + "agent create", "deny"),
+        (WRAPPER + "agents list", "deny"),
+        (WRAPPER + "agent-tasks view 1", "deny"),
+        (WRAPPER + "cs list", "deny"),
+        (WRAPPER + "ext list", "deny"),
+        (WRAPPER + "extensions list", "deny"),
+        (WRAPPER + "skills list", "deny"),
+        (WRAPPER + "alias set x status", "deny"),
+        (WRAPPER + "config set prompt disabled", "deny"),
+        (WRAPPER + "codespace list", "deny"),
+        (WRAPPER + "completion bash", "deny"),
+        (WRAPPER + "copilot", "deny"),
+        (WRAPPER + "extension list", "deny"),
+        (WRAPPER + "gpg-key list", "deny"),
+        (WRAPPER + "preview", "deny"),
+        (WRAPPER + "release list", "deny"),
+        (WRAPPER + "secret list", "deny"),
+        (WRAPPER + "skill list", "deny"),
+        (WRAPPER + "ssh-key list", "deny"),
+        (WRAPPER + "variable list", "deny"),
+        (WRAPPER + "pr lock 1", "deny"),
+        (WRAPPER + "repo create OWNER/REPO", "deny"),
+        (WRAPPER + "run cancel 1", "deny"),
+        (WRAPPER + "auth login", "deny"),
         (WRAPPER + "repo delete OWNER/REPO", "deny"),
         (WRAPPER + "-R OWNER/REPO release delete TAG --cleanup-tag", "deny"),
         (WRAPPER + "run delete 123", "deny"),
@@ -386,22 +423,53 @@ class GitHubCliSafetyParityTest(unittest.TestCase):
         (WRAPPER + "auth token", "deny"),
         (WRAPPER + "auth refresh --scopes delete_repo", "deny"),
         (WRAPPER + "auth refresh --scopes repo", "deny"),
-        (WRAPPER + "pr merge 12", "ask"),
-        (WRAPPER + "pr merge 12 --delete-branch", "ask"),
-        (WRAPPER + "repo archive OWNER/REPO", "ask"),
+        (WRAPPER + "auth login", "deny"),
+        (WRAPPER + "auth logout", "deny"),
+        (WRAPPER + "auth refresh", "deny"),
+        (WRAPPER + "auth setup-git", "deny"),
+        (WRAPPER + "auth switch", "deny"),
+        (WRAPPER + "pr merge 12", "deny"),
+        (WRAPPER + "pr merge 12 --delete-branch", "deny"),
+        (WRAPPER + "repo archive OWNER/REPO", "deny"),
         (WRAPPER + "repo edit OWNER/REPO --visibility private", "ask"),
-        (WRAPPER + "auth login", "ask"),
-        (WRAPPER + "auth refresh", "ask"),
-        (WRAPPER + "auth setup-git", "ask"),
         (WRAPPER + "repo view OWNER/REPO", ""),
-        (WRAPPER + "release view TAG", ""),
+        (WRAPPER + "release view TAG", "deny"),
         (WRAPPER + "run view 123", ""),
-        (WRAPPER + "secret list --repo OWNER/REPO", ""),
-        (WRAPPER + "variable list --repo OWNER/REPO", ""),
+        (WRAPPER + "secret list --repo OWNER/REPO", "deny"),
+        (WRAPPER + "variable list --repo OWNER/REPO", "deny"),
         (WRAPPER + "api --method GET repos/OWNER/REPO", ""),
         (WRAPPER + "pr checks 12", ""),
         (WRAPPER + "auth status", ""),
         ("gh repo view OWNER/REPO", "deny"),
+        # Rule 17. These owners never match a real origin owner, so the
+        # verdict holds whether or not the gate reads one. The row stays
+        # independent of the checkout running it.
+        (WRAPPER + "pr comment 16 --repo outside-owner-x9/repo", "ask"),
+        (WRAPPER + "pr create --repo outside-owner-x9/repo", "ask"),
+        (WRAPPER + "pr review 16 --repo outside-owner-x9/repo", "ask"),
+        (WRAPPER + "issue create -R outside-owner-x9/repo", "ask"),
+        (WRAPPER + "issue comment 3 --repo outside-owner-x9/repo", "ask"),
+        (WRAPPER + "repo fork outside-owner-x9/repo", "deny"),
+        (WRAPPER + "release create v1 --repo outside-owner-x9/repo", "deny"),
+        (WRAPPER + "pr view 16 --repo outside-owner-x9/repo", ""),
+        (WRAPPER + "pr diff 16 --repo outside-owner-x9/repo", ""),
+        (WRAPPER + "issue list --repo outside-owner-x9/repo", ""),
+        (WRAPPER + "repo clone outside-owner-x9/repo", "deny"),
+        # gh accepts HOST/OWNER/REPO and full URLs, so those forms reach the
+        # same verdict as the bare owner/name form.
+        (WRAPPER + "pr create --repo github.com/outside-owner-x9/repo", "ask"),
+        (WRAPPER + "pr comment 1 --repo https://github.com/outside-owner-x9/repo",
+         "ask"),
+        (WRAPPER + "issue create -R https://github.com/outside-owner-x9/repo",
+         "ask"),
+        (WRAPPER + "repo fork https://github.com/outside-owner-x9/repo", "deny"),
+        (WRAPPER + "pr view 1 --repo https://github.com/outside-owner-x9/repo",
+         ""),
+        # A lookalike host is unreadable, and an unreadable explicit target is
+        # not clearance.
+        (WRAPPER + "pr create --repo https://attacker-github.com/owner/repo",
+         "ask"),
+        (WRAPPER + "pr create --repo not-a-repository", "ask"),
     )
 
     def test_github_cli_safety_matches(self):
@@ -414,16 +482,45 @@ class GitHubCliSafetyParityTest(unittest.TestCase):
     def test_git_and_http_substitutes_deny(self):
         commands = (
             "git clone https://github.com/OWNER/REPO.git",
+            "git clone https://raw.githubusercontent.com/OWNER/REPO/main/file",
+            "git clone git@github.com:OWNER/REPO.git",
+            "git clone github.com:OWNER/REPO.git",
+            "curl github.com:443/OWNER/REPO",
             "git remote -v",
             "git fetch origin refs/pull/12/head",
             "curl https://api.github.com/repos/OWNER/REPO",
+            "wget https://raw.githubusercontent.com/OWNER/REPO/main/file",
             "hub pr list",
+            "git-credential-manager erase",
+            "git-credential-manager-core configure",
+            "start https://github.com/login",
         )
         for command in commands:
             with self.subTest(command=command):
                 self.assertEqual(bash(command), "deny")
                 self.assertEqual(powershell(command), "deny")
                 self.assertEqual(cmd(command), "deny")
+
+    def test_shared_browser_and_credential_denials(self):
+        self.assertEqual(
+            _gate_core.github_routing_verdict(
+                "start-process", ["https://github.com/login"], "")[0],
+            "deny")
+        self.assertEqual(
+            _gate_core.github_routing_verdict(
+                "git-credential-manager", ["erase"], "")[0],
+            "deny")
+
+    def test_github_target_matching_rejects_lookalikes(self):
+        commands = (
+            "git clone https://not-github.com/OWNER/REPO.git",
+            "git clone https://example.com/github.com/OWNER/REPO.git",
+        )
+        for command in commands:
+            with self.subTest(command=command):
+                self.assertEqual(bash(command), "")
+                self.assertEqual(powershell(command), "")
+                self.assertEqual(cmd(command), "")
 
     def test_marked_git_fallback_asks(self):
         command = (
@@ -434,12 +531,19 @@ class GitHubCliSafetyParityTest(unittest.TestCase):
         self.assertEqual(powershell(command), "ask")
         self.assertEqual(cmd(command), "ask")
 
-    def test_normal_local_git_transport_stays_available(self):
-        for command in ("git fetch origin main", "git pull", "git push origin HEAD"):
+    def test_local_git_transport_available(self):
+        for command in ("git fetch --no-tags --no-prune-tags origin main",
+                        "git push origin HEAD"):
             with self.subTest(command=command):
                 self.assertEqual(bash(command), "")
                 self.assertEqual(powershell(command), "")
                 self.assertEqual(cmd(command), "")
+
+    def test_fast_forward_pull_denies_everywhere(self):
+        command = "git pull --ff-only --no-tags --no-prune"
+        self.assertEqual(bash(command), "deny")
+        self.assertEqual(powershell(command), "deny")
+        self.assertEqual(cmd(command), "deny")
 
 
 class CoreOwnershipTest(unittest.TestCase):
@@ -452,7 +556,7 @@ class CoreOwnershipTest(unittest.TestCase):
         self.assertTrue(core.is_relevant_git_environment("GIT_DIR"))
         self.assertFalse(core.is_relevant_git_environment("PATH"))
 
-    def test_no_gate_defines_its_own_verdict_helpers(self):
+    def test_verdict_helpers_centralized(self):
         shared = ("delete_verdict", "git_verdict", "push_verdict",
                   "is_root_target", "strongest", "is_test_path",
                   "cmd_delete_verdict", "curl_transfer_verdict",
